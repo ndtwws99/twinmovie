@@ -13,9 +13,11 @@ import {
   Sparkles,
   Volume2,
   VolumeX,
+  Youtube,
 } from 'lucide-react';
 import { CommentItem, Movie, UserCultivationState } from '../types';
 import { formatNumber, getRealmByIndex, getSpiritRoot } from '../data/cultivation';
+import { getYouTubeEmbedUrl } from '../lib/youtube';
 import { PosterArtwork } from './PosterArtwork';
 
 interface WatchViewProps {
@@ -216,169 +218,214 @@ export const WatchView: React.FC<WatchViewProps> = ({
         {/* Left: Cinema Player + Details + Comments */}
         <div className="min-w-0 space-y-6">
           {/* Player Container */}
-          <div
-            ref={playerBoxRef}
-            className={`relative rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 aspect-video select-none ${
-              lightsOff ? 'z-40 ring-1 ring-amber-500/30' : ''
-            }`}
-          >
-            {/* Background Cinema Keyframe with subtle Ken Burns drift when playing */}
-            <div
-              className={`absolute inset-0 transition-transform duration-[8000ms] ease-linear ${
-                isPlaying ? 'scale-105' : 'scale-100'
-              }`}
-            >
-              <PosterArtwork movie={movie} variant="hero" className="w-full h-full object-cover opacity-80" />
-            </div>
-
-            {/* Animated spiritual qi particles */}
-            <canvas
-              ref={canvasRef}
-              width={1280}
-              height={720}
-              className="absolute inset-0 w-full h-full pointer-events-none"
-            />
-
-            {/* Measured Cinema Scrim */}
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/45"
-            />
-
-            {/* Top Episode Title Strip */}
-            <div className="absolute inset-x-0 top-0 p-4 sm:p-5 flex items-center justify-between gap-4">
-              <div className="min-w-0">
-                <p className="text-xs text-zinc-300/90 truncate">
-                  {movie.title} · {quality}
-                </p>
-                <p className="text-sm sm:text-base font-semibold text-white truncate">
-                  {episode?.title ?? `Tập ${episodeNumber}`}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setLightsOff((v) => !v)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/50 hover:bg-black/75 text-xs text-zinc-200 backdrop-blur-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Lightbulb className="w-3.5 h-3.5" />
-                {lightsOff ? 'Bật đèn' : 'Tắt đèn'}
-              </button>
-            </div>
-
-            {/* Center Play/Pause Overlay Button */}
-            <button
-              type="button"
-              onClick={() => setIsPlaying((p) => !p)}
-              aria-label={isPlaying ? 'Tạm dừng' : 'Phát phim'}
-              className="absolute inset-0 flex items-center justify-center group cursor-pointer"
-            >
-              <span
-                className={`w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white transition-all duration-150 ${
-                  isPlaying ? 'opacity-0 group-hover:opacity-100 scale-95 group-hover:scale-100' : 'opacity-100 scale-100'
+          {episode?.youtubeId ? (
+            <div className={`space-y-2.5 ${lightsOff ? 'relative z-40' : ''}`}>
+              <div
+                ref={playerBoxRef}
+                className={`relative rounded-2xl overflow-hidden bg-black border border-zinc-800 aspect-video ${
+                  lightsOff ? 'ring-1 ring-amber-500/35' : ''
                 }`}
               >
-                {isPlaying ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
-              </span>
-            </button>
-
-            {/* Bottom Controls Bar */}
-            <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 space-y-3">
-              {/* Scrubbing Timeline */}
-              <div className="flex items-center gap-3">
-                <span className="text-xs font-mono tabular-nums text-zinc-200 w-11">
-                  {formatTime(currentSeconds)}
-                </span>
-                <input
-                  type="range"
-                  min={0}
-                  max={totalSeconds}
-                  value={Math.floor(currentSeconds)}
-                  onChange={(e) => setCurrentSeconds(Number(e.target.value))}
-                  aria-label="Thanh tiến độ video"
-                  className="flex-1 h-1.5 accent-amber-500 cursor-pointer"
+                <iframe
+                  key={episode.youtubeId}
+                  src={getYouTubeEmbedUrl(episode.youtubeId)}
+                  title={`${movie.title} — ${episode.title}`}
+                  className="w-full h-full"
+                  allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                  allowFullScreen
+                  referrerPolicy="strict-origin-when-cross-origin"
                 />
-                <span className="text-xs font-mono tabular-nums text-zinc-400 w-11 text-right">
-                  {formatTime(totalSeconds)}
-                </span>
               </div>
 
-              {/* Action Row */}
-              <div className="flex items-center justify-between gap-3 flex-wrap">
+              <div className="flex items-center justify-between gap-3 px-1 text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5">
+                  <Youtube className="w-4 h-4 text-rose-500" />
+                  Nguồn phát YouTube · {episode.title}
+                </span>
                 <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsPlaying((p) => !p)}
-                    className="p-2 rounded-lg text-white hover:bg-white/15 transition-colors cursor-pointer"
-                    aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+                    className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
                   >
-                    {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                    {isPlaying ? 'Tạm dừng tính tu vi' : 'Tiếp tục tính tu vi'}
                   </button>
                   <button
                     type="button"
-                    onClick={() => setCurrentSeconds((s) => Math.max(0, s - 15))}
-                    className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
-                    aria-label="Tua lùi 15 giây"
+                    onClick={() => setLightsOff((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
                   >
-                    <RotateCcw className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setCurrentSeconds((s) => Math.min(totalSeconds, s + 15))}
-                    className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
-                    aria-label="Tua tới 15 giây"
-                  >
-                    <RotateCw className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setIsMuted((m) => !m)}
-                    className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
-                    aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
-                  >
-                    {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
-                  </button>
-                  <span className="hidden sm:inline text-xs text-zinc-400 tabular-nums ml-1">
-                    {Math.round(progressPct)}% đã xem
-                  </span>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  {/* Speed selector */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextIdx = (SPEED_OPTIONS.indexOf(playbackSpeed) + 1) % SPEED_OPTIONS.length;
-                      setPlaybackSpeed(SPEED_OPTIONS[nextIdx]);
-                    }}
-                    className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono tabular-nums text-zinc-100 transition-colors cursor-pointer"
-                  >
-                    {playbackSpeed}x
-                  </button>
-
-                  {/* Quality selector */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const nextIdx = (QUALITY_OPTIONS.indexOf(quality) + 1) % QUALITY_OPTIONS.length;
-                      setQuality(QUALITY_OPTIONS[nextIdx]);
-                    }}
-                    className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono text-zinc-100 transition-colors cursor-pointer"
-                  >
-                    {quality}
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={handleFullscreen}
-                    className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
-                    aria-label="Toàn màn hình"
-                  >
-                    <Maximize2 className="w-4 h-4" />
+                    <Lightbulb className="w-3.5 h-3.5" />
+                    {lightsOff ? 'Bật đèn' : 'Tắt đèn'}
                   </button>
                 </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <div
+              ref={playerBoxRef}
+              className={`relative rounded-2xl overflow-hidden bg-zinc-950 border border-zinc-800 aspect-video select-none ${
+                lightsOff ? 'z-40 ring-1 ring-amber-500/30' : ''
+              }`}
+            >
+              {/* Background Cinema Keyframe with subtle Ken Burns drift when playing */}
+              <div
+                className={`absolute inset-0 transition-transform duration-[8000ms] ease-linear ${
+                  isPlaying ? 'scale-105' : 'scale-100'
+                }`}
+              >
+                <PosterArtwork movie={movie} variant="hero" className="w-full h-full object-cover opacity-80" />
+              </div>
+
+              {/* Animated spiritual qi particles */}
+              <canvas
+                ref={canvasRef}
+                width={1280}
+                height={720}
+                className="absolute inset-0 w-full h-full pointer-events-none"
+              />
+
+              {/* Measured Cinema Scrim */}
+              <div
+                aria-hidden="true"
+                className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/25 to-black/45"
+              />
+
+              {/* Top Episode Title Strip */}
+              <div className="absolute inset-x-0 top-0 p-4 sm:p-5 flex items-center justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="text-xs text-zinc-300/90 truncate">
+                    {movie.title} · {quality}
+                  </p>
+                  <p className="text-sm sm:text-base font-semibold text-white truncate">
+                    {episode?.title ?? `Tập ${episodeNumber}`}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setLightsOff((v) => !v)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-black/50 hover:bg-black/75 text-xs text-zinc-200 backdrop-blur-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Lightbulb className="w-3.5 h-3.5" />
+                  {lightsOff ? 'Bật đèn' : 'Tắt đèn'}
+                </button>
+              </div>
+
+              {/* Center Play/Pause Overlay Button */}
+              <button
+                type="button"
+                onClick={() => setIsPlaying((p) => !p)}
+                aria-label={isPlaying ? 'Tạm dừng' : 'Phát phim'}
+                className="absolute inset-0 flex items-center justify-center group cursor-pointer"
+              >
+                <span
+                  className={`w-16 h-16 rounded-full bg-black/60 backdrop-blur-sm border border-white/20 flex items-center justify-center text-white transition-all duration-150 ${
+                    isPlaying ? 'opacity-0 group-hover:opacity-100 scale-95 group-hover:scale-100' : 'opacity-100 scale-100'
+                  }`}
+                >
+                  {isPlaying ? <Pause className="w-7 h-7" /> : <Play className="w-7 h-7 fill-current ml-0.5" />}
+                </span>
+              </button>
+
+              {/* Bottom Controls Bar */}
+              <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 space-y-3">
+                {/* Scrubbing Timeline */}
+                <div className="flex items-center gap-3">
+                  <span className="text-xs font-mono tabular-nums text-zinc-200 w-11">
+                    {formatTime(currentSeconds)}
+                  </span>
+                  <input
+                    type="range"
+                    min={0}
+                    max={totalSeconds}
+                    value={Math.floor(currentSeconds)}
+                    onChange={(e) => setCurrentSeconds(Number(e.target.value))}
+                    aria-label="Thanh tiến độ video"
+                    className="flex-1 h-1.5 accent-amber-500 cursor-pointer"
+                  />
+                  <span className="text-xs font-mono tabular-nums text-zinc-400 w-11 text-right">
+                    {formatTime(totalSeconds)}
+                  </span>
+                </div>
+
+                {/* Action Row */}
+                <div className="flex items-center justify-between gap-3 flex-wrap">
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIsPlaying((p) => !p)}
+                      className="p-2 rounded-lg text-white hover:bg-white/15 transition-colors cursor-pointer"
+                      aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
+                    >
+                      {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentSeconds((s) => Math.max(0, s - 15))}
+                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      aria-label="Tua lùi 15 giây"
+                    >
+                      <RotateCcw className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCurrentSeconds((s) => Math.min(totalSeconds, s + 15))}
+                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      aria-label="Tua tới 15 giây"
+                    >
+                      <RotateCw className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setIsMuted((m) => !m)}
+                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
+                    >
+                      {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
+                    </button>
+                    <span className="hidden sm:inline text-xs text-zinc-400 tabular-nums ml-1">
+                      {Math.round(progressPct)}% đã xem
+                    </span>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {/* Speed selector */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextIdx = (SPEED_OPTIONS.indexOf(playbackSpeed) + 1) % SPEED_OPTIONS.length;
+                        setPlaybackSpeed(SPEED_OPTIONS[nextIdx]);
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono tabular-nums text-zinc-100 transition-colors cursor-pointer"
+                    >
+                      {playbackSpeed}x
+                    </button>
+
+                    {/* Quality selector */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const nextIdx = (QUALITY_OPTIONS.indexOf(quality) + 1) % QUALITY_OPTIONS.length;
+                        setQuality(QUALITY_OPTIONS[nextIdx]);
+                      }}
+                      className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono text-zinc-100 transition-colors cursor-pointer"
+                    >
+                      {quality}
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={handleFullscreen}
+                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      aria-label="Toàn màn hình"
+                    >
+                      <Maximize2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 
           {/* Movie Info + Actions */}
           <div className="pb-6 border-b border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
@@ -543,13 +590,16 @@ export const WatchView: React.FC<WatchViewProps> = ({
                   key={ep.number}
                   type="button"
                   onClick={() => onSelectEpisode(ep.number)}
-                  className={`py-2 px-1 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors cursor-pointer ${
+                  title={ep.youtubeId ? `${ep.title} (YouTube)` : ep.title}
+                  className={`py-2 px-1 rounded-lg text-xs font-mono tabular-nums font-medium transition-colors cursor-pointer flex items-center justify-center gap-1 ${
                     active
                       ? 'bg-amber-500 text-zinc-950 font-semibold'
-                      : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800'
+                      : ep.youtubeId
+                        ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400 hover:bg-rose-500/20 border border-rose-500/25'
+                        : 'bg-zinc-100 dark:bg-zinc-900 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-200 dark:hover:bg-zinc-800 border border-zinc-200/80 dark:border-zinc-800'
                   }`}
                 >
-                  {ep.number}
+                  <span>{ep.number}</span>
                 </button>
               );
             })}

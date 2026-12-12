@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { onAuthStateChanged, signOut, updateProfile } from 'firebase/auth';
 import { Moon, Sun, X } from 'lucide-react';
 import {
   CommentItem,
+  EpisodeItem,
   LeaderboardEntry,
+  Movie,
   SpiritRootId,
   ToastNotice,
   UserCultivationState,
@@ -21,22 +24,57 @@ import {
   getTodayKey,
 } from './data/cultivation';
 import { INITIAL_COMMENTS, MOVIES } from './data/movies';
-import { TopBar } from './components/TopBar';
+import { auth, isAdminEmail } from './lib/firebase';
+import { AuthAccountInfo, TopBar } from './components/TopBar';
+import { AuthModal } from './components/AuthModal';
 import { HomeView } from './components/HomeView';
 import { WatchView } from './components/WatchView';
 import { ScheduleView } from './components/ScheduleView';
 import { CultivationView } from './components/CultivationView';
 import { LeaderboardView } from './components/LeaderboardView';
 import { SupportGuideView } from './components/SupportGuideView';
+import { AdminStudioView } from './components/AdminStudioView';
 
-const STORAGE_USER_KEY = 'tien_anh_user_v1';
+const STORAGE_USER_PREFIX = 'tien_anh_user_v1';
 const STORAGE_COMMENTS_KEY = 'tien_anh_comments_v1';
 const STORAGE_THEME_KEY = 'tien_anh_theme_v1';
+const STORAGE_CUSTOM_MOVIES_KEY = 'tien_anh_custom_movies_v1';
+const STORAGE_CUSTOM_EPISODES_KEY = 'tien_anh_custom_episodes_v1';
 
-function loadUserState(): UserCultivationState {
+function loadCustomMovies(): Movie[] {
   try {
-    const raw = localStorage.getItem(STORAGE_USER_KEY);
-    if (!raw) return INITIAL_USER_STATE;
+    const raw = localStorage.getItem(STORAGE_CUSTOM_MOVIES_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as Movie[];
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function loadCustomEpisodes(): Record<string, EpisodeItem[]> {
+  try {
+    const raw = localStorage.getItem(STORAGE_CUSTOM_EPISODES_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, EpisodeItem[]>;
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
+function getStorageKey(uid?: string | null): string {
+  return uid ? `${STORAGE_USER_PREFIX}_${uid}` : STORAGE_USER_PREFIX;
+}
+
+function loadUserState(uid?: string | null, fallbackName?: string | null): UserCultivationState {
+  try {
+    const raw = localStorage.getItem(getStorageKey(uid));
+    if (!raw) {
+      return fallbackName
+        ? { ...INITIAL_USER_STATE, name: fallbackName.slice(0, 32) }
+        : INITIAL_USER_STATE;
+    }
     const parsed = JSON.parse(raw) as Partial<UserCultivationState>;
     return { ...INITIAL_USER_STATE, ...parsed };
   } catch {
@@ -59,8 +97,12 @@ export default function App() {
   const [route, setRoute] = useState<ViewRoute>('phim');
   const [selectedMovieId, setSelectedMovieId] = useState<string>(MOVIES[0].id);
   const [selectedEpisode, setSelectedEpisode] = useState<number>(MOVIES[0].currentEpisode);
-  const [user, setUser] = useState<UserCultivationState>(loadUserState);
+  const [account, setAccount] = useState<AuthAccountInfo | null>(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [user, setUser] = useState<UserCultivationState>(() => loadUserState(null));
   const [comments, setComments] = useState<CommentItem[]>(loadComments);
+  const [customMovies, setCustomMovies] = useState<Movie[]>(loadCustomMovies);
+  const [customEpisodes, setCustomEpisodes] = useState<Record<string, EpisodeItem[]>>(loadCustomEpisodes);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -70,6 +112,73 @@ export default function App() {
       return 'dark';
     }
   });
+
+  const isAdmin = isAdminEmail(account?.email);
+
+  // Merge base catalog with admin-published movies and YouTube episodes
+  const allMovies: Movie[] = useMemo(() => {
+    const mergeEpisodes = (movie: Movie): Movie => {
+      const extra = customEpisodes[movie.id] ?? [];
+      if (extra.length === 0) return movie;
+      const byNumber = new Map<number, EpisodeItem>();
+      for (const ep of movie.episodes) {
+        byNumber.set(ep.number, ep);
+      }
+      for (const ep of extra) {
+        byNumber.set(ep.number, ep);
+      }
+      const merged = Array.from(byNumber.values()).sort((a, b) => b.number - a.number);
+      const maxEp = merged.reduce((acc, item) => Math.max(acc, item.number), movie.currentEpisode);
+      return {
+        ...movie,
+        currentEpisode: maxEp,
+        totalEpisodes: Math.max(movie.totalEpisodes, maxEp),
+        episodes: merged,
+        updatedAt: new Date().toISOString(),
+      };
+    };
+
+    return [...customMovies.map(mergeEpisodes), ...MOVIES.map(mergeEpisodes)];
+  }, [customMovies, customEpisodes]);
+
+  // Persist custom movies & YouTube episodes
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CUSTOM_MOVIES_KEY, JSON.stringify(customMovies));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [customMovies]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_CUSTOM_EPISODES_KEY, JSON.stringify(customEpisodes));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [customEpisodes]);
+
+  // Listen to Firebase Auth state and load the corresponding account's progress
+  useEffect(() => {
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (fbUser) {
+        const nextAccount: AuthAccountInfo = {
+          uid: fbUser.uid,
+          email: fbUser.email,
+          displayName: fbUser.displayName,
+          photoURL: fbUser.photoURL,
+        };
+        setAccount(nextAccount);
+        const fallbackName =
+          fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : null);
+        setUser(loadUserState(fbUser.uid, fallbackName));
+      } else {
+        setAccount(null);
+        setUser(loadUserState(null));
+      }
+    });
+    return () => unsubscribe();
+  }, []);
 
   // Sync Tailwind dark class on <html>
   useEffect(() => {
@@ -86,14 +195,14 @@ export default function App() {
     }
   }, [theme]);
 
-  // Persist user cultivation state
+  // Persist user cultivation state scoped to the active account (or guest)
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_USER_KEY, JSON.stringify(user));
+      localStorage.setItem(getStorageKey(account?.uid), JSON.stringify(user));
     } catch {
       // Ignore storage errors
     }
-  }, [user]);
+  }, [user, account?.uid]);
 
   // Persist comments
   useEffect(() => {
@@ -122,7 +231,7 @@ export default function App() {
   };
 
   const handleSelectMovie = (movieId: string, episode?: number) => {
-    const movie = MOVIES.find((m) => m.id === movieId);
+    const movie = allMovies.find((m) => m.id === movieId);
     if (!movie) return;
     setSelectedMovieId(movieId);
     setSelectedEpisode(episode ?? movie.currentEpisode);
@@ -131,7 +240,7 @@ export default function App() {
   };
 
   const handleToggleFavorite = (movieId: string) => {
-    const movie = MOVIES.find((m) => m.id === movieId);
+    const movie = allMovies.find((m) => m.id === movieId);
     setUser((prev) => {
       const exists = prev.favorites.includes(movieId);
       const favorites = exists
@@ -213,8 +322,20 @@ export default function App() {
 
   const handleUpdateProfile = (name: string, spiritRoot: SpiritRootId) => {
     setUser((prev) => ({ ...prev, name, spiritRoot }));
+    if (auth.currentUser && name !== auth.currentUser.displayName) {
+      updateProfile(auth.currentUser, { displayName: name }).catch(() => {});
+    }
     const root = getSpiritRoot(spiritRoot);
     pushToast('Đã cập nhật hồ sơ đạo hữu', `${name} · ${root.name}`);
+  };
+
+  const handleSignOut = async () => {
+    try {
+      await signOut(auth);
+      pushToast('Đã đăng xuất khỏi tài khoản');
+    } catch {
+      pushToast('Không thể đăng xuất lúc này');
+    }
   };
 
   const handleBuyElixir = (elixirId: string) => {
@@ -272,7 +393,7 @@ export default function App() {
 
   const handleWatchTick = useCallback(
     (movieId: string, episode: number, percent: number) => {
-      const movie = MOVIES.find((m) => m.id === movieId);
+      const movie = allMovies.find((m) => m.id === movieId);
       setUser((prev) => {
         const xpGain = prev.spiritRoot === 'kim' ? 14 : 12;
         const dropChance = prev.spiritRoot === 'tho' ? 0.45 : 0.3;
@@ -299,8 +420,57 @@ export default function App() {
         };
       });
     },
-    [pushToast]
+    [allMovies, pushToast]
   );
+
+  const handlePublishEpisode = (movieId: string, episode: EpisodeItem) => {
+    if (!isAdmin) return;
+    const movie = allMovies.find((m) => m.id === movieId);
+    setCustomEpisodes((prev) => {
+      const existing = (prev[movieId] ?? []).filter((e) => e.number !== episode.number);
+      return {
+        ...prev,
+        [movieId]: [episode, ...existing],
+      };
+    });
+    pushToast(
+      'Đã đăng tập YouTube mới',
+      `${movie?.title ?? 'Phim'} · Tập ${episode.number}`
+    );
+  };
+
+  const handlePublishNewMovie = (movie: Movie) => {
+    if (!isAdmin) return;
+    setCustomMovies((prev) => [movie, ...prev]);
+    pushToast('Đã đăng bộ phim mới', `${movie.title} (nguồn YouTube)`);
+  };
+
+  const handleDeleteMovie = (movieId: string) => {
+    if (!isAdmin) return;
+    setCustomMovies((prev) => prev.filter((m) => m.id !== movieId));
+    setCustomEpisodes((prev) => {
+      const copy = { ...prev };
+      delete copy[movieId];
+      return copy;
+    });
+    pushToast('Đã xóa bộ phim khỏi kho');
+  };
+
+  const handleDeleteEpisode = (movieId: string, episodeNumber: number) => {
+    if (!isAdmin) return;
+    setCustomEpisodes((prev) => ({
+      ...prev,
+      [movieId]: (prev[movieId] ?? []).filter((e) => e.number !== episodeNumber),
+    }));
+    setCustomMovies((prev) =>
+      prev.map((m) =>
+        m.id === movieId
+          ? { ...m, episodes: m.episodes.filter((e) => e.number !== episodeNumber) }
+          : m
+      )
+    );
+    pushToast(`Đã gỡ tập ${episodeNumber}`);
+  };
 
   const handleAddComment = (movieId: string, content: string) => {
     const root = getSpiritRoot(user.spiritRoot);
@@ -360,7 +530,7 @@ export default function App() {
     });
   }, [user]);
 
-  const activeMovie = MOVIES.find((m) => m.id === selectedMovieId) ?? MOVIES[0];
+  const activeMovie = allMovies.find((m) => m.id === selectedMovieId) ?? allMovies[0];
   const movieComments = comments.filter((c) => c.movieId === activeMovie.id);
 
   return (
@@ -371,12 +541,20 @@ export default function App() {
         checkedInToday={checkedInToday}
         onQuickCheckIn={handleCheckIn}
         realmName={currentRealm.name}
+        spiritStones={user.spiritStones}
+        cultivatorName={user.name}
+        account={account}
+        isAdmin={isAdmin}
+        theme={theme}
+        onToggleTheme={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
+        onOpenAuth={() => setAuthModalOpen(true)}
+        onSignOut={handleSignOut}
       />
 
       <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-14">
         {route === 'phim' && (
           <HomeView
-            movies={MOVIES}
+            movies={allMovies}
             user={user}
             leaderboardTop={leaderboardEntries}
             checkedInToday={checkedInToday}
@@ -404,18 +582,21 @@ export default function App() {
         )}
 
         {route === 'lich' && (
-          <ScheduleView movies={MOVIES} onSelectMovie={handleSelectMovie} />
+          <ScheduleView movies={allMovies} onSelectMovie={handleSelectMovie} />
         )}
 
         {route === 'tu-vi' && (
           <CultivationView
             user={user}
+            account={account}
             checkedInToday={checkedInToday}
             onCheckIn={handleCheckIn}
             onBreakthrough={handleBreakthrough}
             onUpdateProfile={handleUpdateProfile}
             onBuyElixir={handleBuyElixir}
             onUseElixir={handleUseElixir}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onSignOut={handleSignOut}
           />
         )}
 
@@ -424,7 +605,27 @@ export default function App() {
         {route === 'ung-ho' && (
           <SupportGuideView user={user} onContributeStones={handleContributeStones} />
         )}
+
+        {route === 'quan-tri' && (
+          <AdminStudioView
+            account={account}
+            isAdmin={isAdmin}
+            movies={allMovies}
+            onOpenAuth={() => setAuthModalOpen(true)}
+            onPublishEpisode={handlePublishEpisode}
+            onPublishNewMovie={handlePublishNewMovie}
+            onDeleteMovie={handleDeleteMovie}
+            onDeleteEpisode={handleDeleteEpisode}
+            onWatchMovie={handleSelectMovie}
+          />
+        )}
       </main>
+
+      <AuthModal
+        isOpen={authModalOpen}
+        onClose={() => setAuthModalOpen(false)}
+        onSuccess={(msg) => pushToast(msg)}
+      />
 
       {/* Quiet Editorial Footer with Theme Switch */}
       <footer className="border-t border-zinc-200/80 dark:border-zinc-800/80 py-6 mb-14 md:mb-0">

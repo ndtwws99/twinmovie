@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Check, Pencil, Sparkles } from 'lucide-react';
+import { Check, LogOut, Pencil, Sparkles } from 'lucide-react';
 import { SpiritRootId, UserCultivationState } from '../types';
 import {
   ELIXIRS,
@@ -13,25 +13,32 @@ import {
   getTodayDayIndex,
 } from '../data/cultivation';
 import { SCHEDULE_DAYS } from '../data/movies';
+import { AuthAccountInfo } from './TopBar';
 
 interface CultivationViewProps {
   user: UserCultivationState;
+  account: AuthAccountInfo | null;
   checkedInToday: boolean;
   onCheckIn: () => void;
   onBreakthrough: () => void;
   onUpdateProfile: (name: string, spiritRoot: SpiritRootId) => void;
   onBuyElixir: (elixirId: string) => void;
   onUseElixir: (elixirId: string) => void;
+  onOpenAuth: () => void;
+  onSignOut: () => void;
 }
 
 export const CultivationView: React.FC<CultivationViewProps> = ({
   user,
+  account,
   checkedInToday,
   onCheckIn,
   onBreakthrough,
   onUpdateProfile,
   onBuyElixir,
   onUseElixir,
+  onOpenAuth,
+  onSignOut,
 }) => {
   const [editingName, setEditingName] = useState(false);
   const [draftName, setDraftName] = useState(user.name);
@@ -70,9 +77,36 @@ export const CultivationView: React.FC<CultivationViewProps> = ({
       {/* Header */}
       <header className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-6 border-b border-zinc-200/80 dark:border-zinc-800/80">
         <div className="space-y-1">
-          <p className="text-xs text-zinc-500 dark:text-zinc-400">
-            Động phủ cá nhân · {rootInfo.name}
-          </p>
+          <div className="flex items-center gap-2 flex-wrap text-xs text-zinc-500 dark:text-zinc-400">
+            <span>Động phủ cá nhân</span>
+            <span aria-hidden="true">·</span>
+            <span>{rootInfo.name}</span>
+            {account?.email ? (
+              <>
+                <span aria-hidden="true">·</span>
+                <span>{account.email}</span>
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400 hover:underline ml-1 cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  Đăng xuất
+                </button>
+              </>
+            ) : (
+              <>
+                <span aria-hidden="true">·</span>
+                <button
+                  type="button"
+                  onClick={onOpenAuth}
+                  className="text-amber-600 dark:text-amber-400 font-medium hover:underline cursor-pointer"
+                >
+                  Đăng nhập tài khoản
+                </button>
+              </>
+            )}
+          </div>
 
           {editingName ? (
             <form onSubmit={saveName} className="flex items-center gap-2">

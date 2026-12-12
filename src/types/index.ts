@@ -1,4 +1,4 @@
-export type ViewRoute = 'phim' | 'lich' | 'xep-hang' | 'tu-vi' | 'ung-ho' | 'xem';
+export type ViewRoute = 'phim' | 'lich' | 'xep-hang' | 'tu-vi' | 'ung-ho' | 'xem' | 'quan-tri';
 
 export type Genre =
   | 'Tu tiên'
@@ -21,6 +21,8 @@ export interface EpisodeItem {
   title: string;
   durationMin: number;
   releasedAt: string;
+  youtubeId?: string;
+  youtubeUrl?: string;
 }
 
 export interface Movie {
@@ -43,6 +45,7 @@ export interface Movie {
   scheduleTime: string;
   posterUrl?: string;
   heroUrl?: string;
+  isCustom?: boolean;
   motif: {
     from: string;
     via: string;
