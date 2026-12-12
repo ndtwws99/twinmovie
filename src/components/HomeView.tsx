@@ -2,9 +2,11 @@ import React, { useMemo, useState } from 'react';
 import {
   Bookmark,
   ChevronRight,
+  Film,
   Play,
   Search,
   Sparkles,
+  Upload,
 } from 'lucide-react';
 import {
   Genre,
@@ -35,6 +37,7 @@ interface HomeViewProps {
   onCheckIn: () => void;
   onBreakthrough: () => void;
   onNavigate: (route: ViewRoute) => void;
+  onOpenAuth: () => void;
 }
 
 const GENRE_FILTERS: ('Tất cả' | Genre)[] = [
@@ -58,6 +61,7 @@ export const HomeView: React.FC<HomeViewProps> = ({
   onCheckIn,
   onBreakthrough,
   onNavigate,
+  onOpenAuth,
 }) => {
   const [libraryFilter, setLibraryFilter] = useState<LibraryFilter>('all');
   const [selectedGenre, setSelectedGenre] = useState<'Tất cả' | Genre>('Tất cả');
@@ -65,8 +69,8 @@ export const HomeView: React.FC<HomeViewProps> = ({
   const [query, setQuery] = useState('');
 
   const featuredMovie = movies[0];
-  const isFeaturedFav = user.favorites.includes(featuredMovie.id);
-  const featuredProgress = user.watchHistory[featuredMovie.id];
+  const isFeaturedFav = featuredMovie ? user.favorites.includes(featuredMovie.id) : false;
+  const featuredProgress = featuredMovie ? user.watchHistory[featuredMovie.id] : undefined;
 
   const currentRealm = getRealmByIndex(user.realmIndex);
   const nextRealm = getNextRealm(user.realmIndex);
@@ -112,74 +116,118 @@ export const HomeView: React.FC<HomeViewProps> = ({
 
   return (
     <div className="space-y-8">
-      {/* Focal Cinema Hero */}
-      <section aria-label="Phim nổi bật" className="relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-950">
-        <div className="relative min-h-[290px] sm:min-h-[340px] lg:min-h-[380px] lg:aspect-[21/9] lg:max-h-[430px] w-full flex flex-col justify-end">
-          <div className="absolute inset-0">
-            <PosterArtwork movie={featuredMovie} variant="hero" className="w-full h-full object-cover" />
-          </div>
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/20"
-          />
-          <div
-            aria-hidden="true"
-            className="hidden lg:block absolute inset-0 bg-gradient-to-r from-black/82 via-black/35 to-transparent"
-          />
-
-          <div className="relative z-10 p-5 sm:p-7 lg:p-10 flex flex-col justify-end max-w-2xl">
-            <div className="flex items-center gap-2 text-xs text-zinc-300 mb-2 overflow-x-auto no-scrollbar whitespace-nowrap">
-              <span className="text-amber-400 font-medium shrink-0">{featuredMovie.status}</span>
-              <span aria-hidden="true">·</span>
-              <span className="tabular-nums shrink-0">
-                Tập {featuredMovie.currentEpisode}/{featuredMovie.totalEpisodes}
-              </span>
-              <span aria-hidden="true">·</span>
-              <span className="shrink-0">{featuredMovie.genres[0]}</span>
-              <span aria-hidden="true" className="hidden sm:inline">·</span>
-              <span className="hidden sm:inline shrink-0">{featuredMovie.year}</span>
+      {/* Focal Cinema Hero (only when at least 1 real movie is published) */}
+      {featuredMovie ? (
+        <section aria-label="Phim nổi bật" className="relative overflow-hidden rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-zinc-950">
+          <div className="relative min-h-[290px] sm:min-h-[340px] lg:min-h-[380px] lg:aspect-[21/9] lg:max-h-[430px] w-full flex flex-col justify-end">
+            <div className="absolute inset-0">
+              <PosterArtwork movie={featuredMovie} variant="hero" className="w-full h-full object-cover" />
             </div>
+            <div
+              aria-hidden="true"
+              className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/55 to-black/20"
+            />
+            <div
+              aria-hidden="true"
+              className="hidden lg:block absolute inset-0 bg-gradient-to-r from-black/82 via-black/35 to-transparent"
+            />
 
+            <div className="relative z-10 p-5 sm:p-7 lg:p-10 flex flex-col justify-end max-w-2xl">
+              <div className="flex items-center gap-2 text-xs text-zinc-300 mb-2 overflow-x-auto no-scrollbar whitespace-nowrap">
+                <span className="text-amber-400 font-medium shrink-0">{featuredMovie.status}</span>
+                <span aria-hidden="true">·</span>
+                <span className="tabular-nums shrink-0">
+                  Tập {featuredMovie.currentEpisode}/{featuredMovie.totalEpisodes}
+                </span>
+                <span aria-hidden="true">·</span>
+                <span className="shrink-0">{featuredMovie.genres[0]}</span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline shrink-0">{featuredMovie.year}</span>
+              </div>
+
+              <h1
+                className="text-2xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-[1.12] mb-2.5"
+                style={{ fontFamily: 'var(--font-display)' }}
+              >
+                {featuredMovie.title}
+              </h1>
+
+              <p className="text-xs sm:text-sm lg:text-[15px] text-zinc-200/90 leading-relaxed line-clamp-2 mb-5 max-w-xl">
+                {featuredMovie.synopsis}
+              </p>
+
+              <div className="flex items-center gap-2.5 sm:gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    onSelectMovie(
+                      featuredMovie.id,
+                      featuredProgress ? featuredProgress.episode : featuredMovie.currentEpisode
+                    )
+                  }
+                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+                >
+                  <Play className="w-4 h-4 fill-current shrink-0" />
+                  {featuredProgress
+                    ? `Xem tiếp tập ${featuredProgress.episode}`
+                    : `Xem tập ${featuredMovie.currentEpisode}`}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => onToggleFavorite(featuredMovie.id)}
+                  className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-white/12 hover:bg-white/20 text-white text-xs sm:text-sm font-medium backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                >
+                  <Bookmark className={`w-4 h-4 shrink-0 ${isFeaturedFav ? 'fill-amber-400 text-amber-400' : ''}`} />
+                  {isFeaturedFav ? 'Đã lưu' : 'Lưu phim'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <section
+          aria-label="Kho phim sẵn sàng đăng tải"
+          className="rounded-2xl border border-zinc-200/80 dark:border-zinc-800/80 bg-white dark:bg-[#121216] p-6 sm:p-10 text-center space-y-4"
+        >
+          <div className="w-12 h-12 mx-auto rounded-xl bg-amber-500/10 border border-amber-500/25 flex items-center justify-center text-amber-600 dark:text-amber-400">
+            <Film className="w-5 h-5" />
+          </div>
+          <div className="space-y-1.5 max-w-md mx-auto">
             <h1
-              className="text-2xl sm:text-4xl lg:text-5xl font-bold text-white tracking-tight leading-[1.12] mb-2.5"
+              className="text-xl sm:text-2xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight"
               style={{ fontFamily: 'var(--font-display)' }}
             >
-              {featuredMovie.title}
+              Kho phim đang trống
             </h1>
-
-            <p className="text-xs sm:text-sm lg:text-[15px] text-zinc-200/90 leading-relaxed line-clamp-2 mb-5 max-w-xl">
-              {featuredMovie.synopsis}
+            <p className="text-xs sm:text-sm text-zinc-500 dark:text-zinc-400 leading-relaxed">
+              {isAdmin
+                ? 'Tất cả phim mẫu đã được xóa. Bấm nút bên dưới để đăng bộ phim đầu tiên bằng link YouTube.'
+                : 'Chưa có bộ phim nào được đăng tải. Nếu bạn là quản trị viên, hãy đăng nhập để bắt đầu đăng phim.'}
             </p>
-
-            <div className="flex items-center gap-2.5 sm:gap-3">
-              <button
-                type="button"
-                onClick={() =>
-                  onSelectMovie(
-                    featuredMovie.id,
-                    featuredProgress ? featuredProgress.episode : featuredMovie.currentEpisode
-                  )
-                }
-                className="inline-flex items-center gap-2 px-4 sm:px-5 py-2.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-zinc-950 font-semibold text-xs sm:text-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
-              >
-                <Play className="w-4 h-4 fill-current shrink-0" />
-                {featuredProgress
-                  ? `Xem tiếp tập ${featuredProgress.episode}`
-                  : `Xem tập ${featuredMovie.currentEpisode}`}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onToggleFavorite(featuredMovie.id)}
-                className="inline-flex items-center gap-2 px-3.5 sm:px-4 py-2.5 rounded-lg bg-white/12 hover:bg-white/20 text-white text-xs sm:text-sm font-medium backdrop-blur-sm transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
-              >
-                <Bookmark className={`w-4 h-4 shrink-0 ${isFeaturedFav ? 'fill-amber-400 text-amber-400' : ''}`} />
-                {isFeaturedFav ? 'Đã lưu' : 'Lưu phim'}
-              </button>
-            </div>
           </div>
-        </div>
-      </section>
+          <div className="pt-1">
+            {isAdmin ? (
+              <button
+                type="button"
+                onClick={() => onNavigate('quan-tri')}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                <Upload className="w-4 h-4 shrink-0" />
+                Đăng bộ phim đầu tiên
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={onOpenAuth}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-semibold transition-colors whitespace-nowrap cursor-pointer"
+              >
+                Đăng nhập quản trị để đăng phim
+              </button>
+            )}
+          </div>
+        </section>
+      )}
 
       {/* Main 2-Column Content (Desktop lg+) / Single-Column Stack (Mobile & Tablet) */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-7 lg:gap-8 items-start">
@@ -276,7 +324,16 @@ export const HomeView: React.FC<HomeViewProps> = ({
           </div>
 
           {/* Movie Grid */}
-          {filteredMovies.length === 0 ? (
+          {movies.length === 0 ? (
+            <div className="py-12 px-4 text-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800">
+              <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
+                Chưa có bộ phim nào trong danh sách
+              </p>
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1">
+                Các bộ phim và tập YouTube mới đăng sẽ tự động hiển thị tại đây.
+              </p>
+            </div>
+          ) : filteredMovies.length === 0 ? (
             <div className="py-16 text-center rounded-xl border border-dashed border-zinc-300 dark:border-zinc-800">
               <p className="text-sm font-medium text-zinc-700 dark:text-zinc-300 mb-1">
                 Không tìm thấy bộ phim phù hợp

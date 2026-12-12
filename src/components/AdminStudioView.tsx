@@ -34,6 +34,7 @@ interface AdminStudioViewProps {
   isAdmin: boolean;
   movies: Movie[];
   managedAccounts: LeaderboardEntry[];
+  cloudError: string | null;
   onOpenAuth: () => void;
   onPublishEpisode: (movieId: string, episode: EpisodeItem) => void;
   onPublishNewMovie: (movie: Movie) => void;
@@ -67,6 +68,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   isAdmin,
   movies,
   managedAccounts,
+  cloudError,
   onOpenAuth,
   onPublishEpisode,
   onPublishNewMovie,
@@ -77,7 +79,9 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
   onToggleAccountAdmin,
   onAddManagedAccount,
 }) => {
-  const [studioTab, setStudioTab] = useState<'episode' | 'new-movie' | 'accounts'>('episode');
+  const [studioTab, setStudioTab] = useState<'episode' | 'new-movie' | 'accounts'>(() =>
+    movies.length === 0 ? 'new-movie' : 'episode'
+  );
 
   // Searchable Movie Combobox state
   const [targetMovieId, setTargetMovieId] = useState<string>(movies[0]?.id ?? '');
@@ -89,6 +93,13 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
     () => movies.find((m) => m.id === targetMovieId) ?? movies[0],
     [movies, targetMovieId]
   );
+
+  useEffect(() => {
+    if (movies.length > 0 && !movies.some((m) => m.id === targetMovieId)) {
+      setTargetMovieId(movies[0].id);
+      setEpNumber(String(movies[0].currentEpisode + 1));
+    }
+  }, [movies, targetMovieId]);
 
   const filteredPickerMovies = useMemo(() => {
     const q = normalizeText(movieSearch.trim());
@@ -149,6 +160,45 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
 
   const parsedEpVideoId = useMemo(() => extractYouTubeId(epYoutubeUrl), [epYoutubeUrl]);
   const parsedNewVideoId = useMemo(() => extractYouTubeId(newYoutubeUrl), [newYoutubeUrl]);
+
+  // Auto-fill video title from YouTube oEmbed when admin pastes a valid link and title is empty
+  useEffect(() => {
+    if (!parsedNewVideoId) return;
+    let cancelled = false;
+    fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${parsedNewVideoId}`
+      )}&format=json`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { title?: string } | null) => {
+        if (cancelled || !data?.title) return;
+        setNewTitle((prev) => (prev.trim() ? prev : data.title ?? prev));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [parsedNewVideoId]);
+
+  useEffect(() => {
+    if (!parsedEpVideoId) return;
+    let cancelled = false;
+    fetch(
+      `https://www.youtube.com/oembed?url=${encodeURIComponent(
+        `https://www.youtube.com/watch?v=${parsedEpVideoId}`
+      )}&format=json`
+    )
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { title?: string } | null) => {
+        if (cancelled || !data?.title) return;
+        setEpTitle((prev) => (prev.trim() ? prev : data.title ?? prev));
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [parsedEpVideoId]);
 
   const youtubeEpisodesList = useMemo(() => {
     const items: { movie: Movie; episode: EpisodeItem }[] = [];
@@ -375,8 +425,8 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
         >
           {(
             [
-              { id: 'episode', label: 'Thêm tập YouTube', shortLabel: 'Thêm tập' },
               { id: 'new-movie', label: 'Tạo bộ phim mới', shortLabel: 'Tạo phim' },
+              { id: 'episode', label: 'Thêm tập YouTube', shortLabel: 'Thêm tập' },
               { id: 'accounts', label: 'Nâng hạ tài khoản', shortLabel: 'Tài khoản' },
             ] as const
           ).map((t) => (
@@ -401,6 +451,12 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
           ))}
         </div>
       </header>
+
+      {cloudError && (
+        <div className="p-3.5 rounded-xl bg-amber-500/10 border border-amber-500/25 text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+          Phim bạn đăng hiện đang lưu trực tiếp trên trình duyệt này. Để mọi người trên các thiết bị khác cùng xem được, hãy bật <strong>Cloud Firestore</strong> trong Firebase Console (project <span className="font-mono">twinmovie-1999</span>) và cho phép quyền đọc/ghi ở mục Rules.
+        </div>
+      )}
 
       {/* TAB 3: ACCOUNT LEVEL UP / DOWN MANAGEMENT */}
       {studioTab === 'accounts' ? (
@@ -626,6 +682,24 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
               )}
 
               {studioTab === 'episode' ? (
+                movies.length === 0 ? (
+                  <div className="py-10 px-4 text-center space-y-3">
+                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                      Chưa có bộ phim nào để thêm tập
+                    </p>
+                    <p className="text-xs text-zinc-500 dark:text-zinc-400">
+                      Hãy tạo bộ phim đầu tiên trước, sau đó bạn có thể thêm các tập tiếp theo tại đây.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setStudioTab('new-movie')}
+                      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
+                    >
+                      <Film className="w-3.5 h-3.5 shrink-0" />
+                      Tạo bộ phim mới ngay
+                    </button>
+                  </div>
+                ) : (
                 <form onSubmit={handleSubmitEpisode} className="space-y-4">
                   {/* Quick Searchable Movie Picker Combobox */}
                   <div className="space-y-1.5" ref={pickerRef}>
@@ -803,6 +877,7 @@ export const AdminStudioView: React.FC<AdminStudioViewProps> = ({
                     </button>
                   </div>
                 </form>
+                )
               ) : (
                 <form onSubmit={handleSubmitNewMovie} className="space-y-4">
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
