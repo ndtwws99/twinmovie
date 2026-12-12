@@ -53,11 +53,11 @@ export const SupportGuideView: React.FC<SupportGuideViewProps> = ({
         </p>
       </header>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 lg:gap-8 items-start">
         {/* Left: Support / Contribution */}
-        <section className="p-6 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 space-y-5">
-          <div className="flex items-center justify-between gap-4">
-            <div>
+        <section className="p-4 sm:p-5 lg:p-6 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 space-y-5">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
               <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
                 Góp Công Đức Linh Thạch
               </h2>
@@ -65,7 +65,7 @@ export const SupportGuideView: React.FC<SupportGuideViewProps> = ({
                 Đã góp: <span className="font-mono tabular-nums text-zinc-900 dark:text-zinc-100">{formatNumber(user.donatedStones)}</span> linh thạch
               </p>
             </div>
-            <span className="text-xs font-mono tabular-nums text-amber-600 dark:text-amber-400">
+            <span className="text-xs font-mono tabular-nums text-amber-600 dark:text-amber-400 whitespace-nowrap shrink-0">
               Ví: {formatNumber(user.spiritStones)}
             </span>
           </div>
@@ -76,21 +76,21 @@ export const SupportGuideView: React.FC<SupportGuideViewProps> = ({
               return (
                 <div
                   key={tier.amount}
-                  className="p-4 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 flex items-center justify-between gap-4"
+                  className="p-3.5 sm:p-4 rounded-lg border border-zinc-200/80 dark:border-zinc-800/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3"
                 >
-                  <div>
-                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+                  <div className="min-w-0">
+                    <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
                       {tier.title}
                     </p>
                     <p className="text-xs text-zinc-500 dark:text-zinc-400 font-mono tabular-nums mt-0.5">
-                      Góp {tier.amount} linh thạch · Nhận +{tier.bonusXp} tu vi tâm cảnh
+                      Góp {tier.amount} linh thạch · +{tier.bonusXp} tu vi tâm cảnh
                     </p>
                   </div>
                   <button
                     type="button"
                     disabled={!canAfford}
                     onClick={() => onContributeStones(tier.amount)}
-                    className="px-3.5 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white disabled:opacity-40 text-white dark:text-zinc-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+                    className="w-full lg:w-auto px-3.5 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 hover:bg-zinc-800 dark:hover:bg-white disabled:opacity-40 text-white dark:text-zinc-950 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
                   >
                     Đóng góp
                   </button>
@@ -101,7 +101,7 @@ export const SupportGuideView: React.FC<SupportGuideViewProps> = ({
         </section>
 
         {/* Right: Guide FAQ */}
-        <section className="p-6 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
+        <section className="p-4 sm:p-5 lg:p-6 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
           <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
             Hướng dẫn cho đạo hữu mới
           </h2>

@@ -61,6 +61,8 @@ export interface CommentItem {
   movieId: string;
   author: string;
   realmName: string;
+  realmIndex?: number;
+  isAdmin?: boolean;
   spiritRoot: string;
   content: string;
   createdAt: string;
@@ -128,6 +130,7 @@ export interface UserCultivationState {
 export interface LeaderboardEntry {
   id: string;
   name: string;
+  email?: string;
   realmIndex: number;
   xp: number;
   spiritStones: number;
@@ -135,6 +138,7 @@ export interface LeaderboardEntry {
   spiritRoot: SpiritRootId;
   streakDays: number;
   isCurrentUser?: boolean;
+  isAdmin?: boolean;
 }
 
 export interface ToastNotice {

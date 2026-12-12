@@ -137,7 +137,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-[400px] rounded-2xl bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 shadow-2xl overflow-hidden">
+      <div className="w-full max-w-[400px] max-h-[90vh] overflow-y-auto rounded-2xl bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 shadow-2xl">
         {/* Header */}
         <div className="px-6 pt-6 pb-4 flex items-start justify-between gap-4">
           <div>

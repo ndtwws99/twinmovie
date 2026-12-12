@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { ViewRoute } from '../types';
 import { formatNumber } from '../data/cultivation';
+import { CultivatorAvatar, CultivatorName } from './CultivatorName';
 
 export interface AuthAccountInfo {
   uid: string;
@@ -27,6 +28,7 @@ interface TopBarProps {
   checkedInToday: boolean;
   onQuickCheckIn: () => void;
   realmName: string;
+  realmIndex: number;
   spiritStones: number;
   cultivatorName: string;
   account: AuthAccountInfo | null;
@@ -40,13 +42,14 @@ interface TopBarProps {
 const BASE_NAV_ITEMS: {
   id: Exclude<ViewRoute, 'xem'>;
   label: string;
+  shortLabel: string;
   icon: React.FC<{ className?: string }>;
 }[] = [
-  { id: 'phim', label: 'Phim hay', icon: Film },
-  { id: 'lich', label: 'Lịch chiếu', icon: Calendar },
-  { id: 'xep-hang', label: 'Xếp hạng', icon: Trophy },
-  { id: 'tu-vi', label: 'Tu vi', icon: Flame },
-  { id: 'ung-ho', label: 'Ủng hộ', icon: HeartHandshake },
+  { id: 'phim', label: 'Phim hay', shortLabel: 'Phim', icon: Film },
+  { id: 'lich', label: 'Lịch chiếu', shortLabel: 'Lịch', icon: Calendar },
+  { id: 'xep-hang', label: 'Xếp hạng', shortLabel: 'Top', icon: Trophy },
+  { id: 'tu-vi', label: 'Tu vi', shortLabel: 'Tu vi', icon: Flame },
+  { id: 'ung-ho', label: 'Ủng hộ', shortLabel: 'Ủng hộ', icon: HeartHandshake },
 ];
 
 export const TopBar: React.FC<TopBarProps> = ({
@@ -55,6 +58,7 @@ export const TopBar: React.FC<TopBarProps> = ({
   checkedInToday,
   onQuickCheckIn,
   realmName,
+  realmIndex,
   spiritStones,
   cultivatorName,
   account,
@@ -69,7 +73,10 @@ export const TopBar: React.FC<TopBarProps> = ({
   const effectiveRoute = activeRoute === 'xem' ? 'phim' : activeRoute;
 
   const navItems = isAdmin
-    ? [...BASE_NAV_ITEMS, { id: 'quan-tri' as const, label: 'Đăng phim', icon: Upload }]
+    ? [
+        ...BASE_NAV_ITEMS,
+        { id: 'quan-tri' as const, label: 'Đăng phim', shortLabel: 'Đăng', icon: Upload },
+      ]
     : BASE_NAV_ITEMS;
 
   useEffect(() => {
@@ -90,24 +97,22 @@ export const TopBar: React.FC<TopBarProps> = ({
     };
   }, [menuOpen]);
 
-  const initial = (cultivatorName || account?.email || 'Đ').trim().charAt(0).toUpperCase();
-
   return (
     <>
-      <header className="sticky top-0 z-40 h-16 bg-stone-50/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800/80">
-        <div className="max-w-[1280px] mx-auto h-full px-4 sm:px-6 flex items-center justify-between gap-6">
+      <header className="sticky top-0 z-40 h-15 lg:h-16 bg-stone-50/90 dark:bg-[#09090B]/90 backdrop-blur-md border-b border-zinc-200/80 dark:border-zinc-800/80">
+        <div className="max-w-[1280px] mx-auto h-full px-3.5 sm:px-5 lg:px-6 flex items-center justify-between gap-3 lg:gap-6">
           {/* Zone 1: Single-line Brand Wordmark */}
           <button
             type="button"
             onClick={() => onNavigate('phim')}
-            className="text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-sm"
+            className="text-lg sm:text-xl font-bold tracking-tight text-zinc-900 dark:text-zinc-100 whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-sm"
             style={{ fontFamily: 'var(--font-display)' }}
           >
             Tiên Ảnh
           </button>
 
-          {/* Zone 2: Clean Single-Line Navigation Links */}
-          <nav aria-label="Điều hướng chính" className="hidden md:flex items-center gap-6">
+          {/* Zone 2: Desktop Navigation Links (lg+ only; tablet uses mobile bottom nav) */}
+          <nav aria-label="Điều hướng chính" className="hidden lg:flex items-center gap-6">
             {navItems.map((item) => {
               const isActive = effectiveRoute === item.id;
               return (
@@ -135,7 +140,7 @@ export const TopBar: React.FC<TopBarProps> = ({
           </nav>
 
           {/* Zone 3: Theme Toggle + Account/Login Control */}
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-2 shrink-0 min-w-0">
             <button
               type="button"
               onClick={onToggleTheme}
@@ -154,37 +159,42 @@ export const TopBar: React.FC<TopBarProps> = ({
                     onClick={() => setMenuOpen((v) => !v)}
                     aria-expanded={menuOpen}
                     aria-haspopup="menu"
-                    className="inline-flex items-center gap-2 pl-1.5 pr-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                    className={`inline-flex items-center gap-2 pl-1.5 pr-2.5 sm:pr-3 py-1.5 rounded-lg border bg-white dark:bg-zinc-900 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                      isAdmin
+                        ? 'border-amber-500/60 dark:border-amber-500/50'
+                        : 'border-zinc-200 dark:border-zinc-800'
+                    }`}
                   >
-                    {account.photoURL ? (
-                      <img
-                        src={account.photoURL}
-                        alt={cultivatorName}
-                        referrerPolicy="no-referrer"
-                        className="w-6 h-6 rounded-md object-cover shrink-0"
-                      />
-                    ) : (
-                      <span className="w-6 h-6 rounded-md bg-amber-500 text-zinc-950 text-xs font-bold flex items-center justify-center shrink-0">
-                        {initial}
-                      </span>
-                    )}
-                    <span className="text-xs font-semibold text-zinc-900 dark:text-zinc-100 max-w-[110px] truncate">
-                      {cultivatorName}
-                    </span>
+                    <CultivatorAvatar
+                      name={cultivatorName}
+                      photoURL={account.photoURL}
+                      realmIndex={realmIndex}
+                      isAdmin={isAdmin}
+                      size="sm"
+                    />
+                    <CultivatorName
+                      name={cultivatorName}
+                      realmIndex={realmIndex}
+                      isAdmin={isAdmin}
+                      className="text-xs max-w-[92px] sm:max-w-[130px] truncate"
+                    />
                   </button>
 
                   {menuOpen && (
                     <div
                       role="menu"
-                      className="absolute right-0 mt-2 w-64 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 shadow-xl p-3 space-y-2.5 z-50"
+                      className="absolute right-0 mt-2 w-64 max-w-[calc(100vw-24px)] rounded-xl bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 shadow-xl p-3 space-y-2.5 z-50"
                     >
                       <div className="pb-2.5 border-b border-zinc-200/80 dark:border-zinc-800/80">
-                        <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 truncate">
-                          {cultivatorName}
-                        </p>
+                        <CultivatorName
+                          name={cultivatorName}
+                          realmIndex={realmIndex}
+                          isAdmin={isAdmin}
+                          className="text-sm max-w-full"
+                        />
                         {account.email && (
                           <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate mt-0.5">
-                            {isAdmin ? `Quản trị viên · ${account.email}` : account.email}
+                            {isAdmin ? `Quản trị tối cao · ${account.email}` : account.email}
                           </p>
                         )}
                         <p className="text-xs text-amber-600 dark:text-amber-400 font-mono tabular-nums mt-1.5">
@@ -200,7 +210,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                             onQuickCheckIn();
                             setMenuOpen(false);
                           }}
-                          className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors cursor-pointer"
+                          className="w-full py-2 px-3 rounded-lg bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold transition-colors whitespace-nowrap cursor-pointer"
                         >
                           Điểm danh hôm nay
                         </button>
@@ -215,10 +225,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                               onNavigate('quan-tri');
                               setMenuOpen(false);
                             }}
-                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors cursor-pointer"
+                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-semibold text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 transition-colors whitespace-nowrap cursor-pointer"
                           >
-                            <Upload className="w-3.5 h-3.5" />
-                            Đăng video YouTube (Admin)
+                            <Upload className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">Đăng video YouTube (Admin)</span>
                           </button>
                         )}
 
@@ -229,10 +239,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                             onNavigate('tu-vi');
                             setMenuOpen(false);
                           }}
-                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/80 transition-colors whitespace-nowrap cursor-pointer"
                         >
-                          <UserIcon className="w-3.5 h-3.5 text-zinc-400" />
-                          Động phủ & Hồ sơ tu vi
+                          <UserIcon className="w-3.5 h-3.5 text-zinc-400 shrink-0" />
+                          <span className="truncate">Động phủ & Hồ sơ tu vi</span>
                         </button>
 
                         <button
@@ -242,10 +252,10 @@ export const TopBar: React.FC<TopBarProps> = ({
                             setMenuOpen(false);
                             onSignOut();
                           }}
-                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors cursor-pointer"
+                          className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-xs font-medium text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 transition-colors whitespace-nowrap cursor-pointer"
                         >
-                          <LogOut className="w-3.5 h-3.5" />
-                          Đăng xuất
+                          <LogOut className="w-3.5 h-3.5 shrink-0" />
+                          <span className="truncate">Đăng xuất</span>
                         </button>
                       </div>
                     </div>
@@ -255,7 +265,7 @@ export const TopBar: React.FC<TopBarProps> = ({
                 <button
                   type="button"
                   onClick={onOpenAuth}
-                  className="px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
+                  className="px-3.5 sm:px-4 py-2 text-xs font-semibold rounded-lg bg-amber-600 hover:bg-amber-500 text-white transition-colors whitespace-nowrap shrink-0 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-500"
                 >
                   Đăng nhập
                 </button>
@@ -265,10 +275,10 @@ export const TopBar: React.FC<TopBarProps> = ({
         </div>
       </header>
 
-      {/* Mobile Bottom Navigation (56px compact thumb bar) */}
+      {/* Mobile & Tablet Bottom Navigation (< 1024px) */}
       <nav
-        aria-label="Điều hướng di động"
-        className={`md:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-stone-50/95 dark:bg-[#0C0C0F]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 grid ${
+        aria-label="Điều hướng di động và máy tính bảng"
+        className={`lg:hidden fixed bottom-0 inset-x-0 z-40 h-14 bg-stone-50/95 dark:bg-[#0C0C0F]/95 backdrop-blur-md border-t border-zinc-200 dark:border-zinc-800 grid ${
           isAdmin ? 'grid-cols-6' : 'grid-cols-5'
         }`}
       >
@@ -281,14 +291,19 @@ export const TopBar: React.FC<TopBarProps> = ({
               type="button"
               onClick={() => onNavigate(item.id)}
               aria-current={isActive ? 'page' : undefined}
-              className={`flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-[11px] font-medium transition-colors cursor-pointer ${
+              className={`min-w-0 px-0.5 flex flex-col items-center justify-center gap-0.5 text-[10px] sm:text-xs font-medium transition-colors cursor-pointer ${
                 isActive
                   ? 'text-amber-600 dark:text-amber-400'
                   : 'text-zinc-500 dark:text-zinc-400'
               }`}
             >
-              <Icon className="w-4 h-4" />
-              <span className="whitespace-nowrap">{item.label}</span>
+              <Icon className="w-4 h-4 shrink-0" />
+              <span className="sm:hidden whitespace-nowrap truncate max-w-full">
+                {item.shortLabel}
+              </span>
+              <span className="hidden sm:inline whitespace-nowrap truncate max-w-full">
+                {item.label}
+              </span>
             </button>
           );
         })}

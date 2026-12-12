@@ -15,6 +15,7 @@ import {
   COMMUNITY_RANKINGS,
   ELIXIRS,
   INITIAL_USER_STATE,
+  REALMS,
   formatNumber,
   getBreakthroughCost,
   getNextRealm,
@@ -40,6 +41,21 @@ const STORAGE_COMMENTS_KEY = 'tien_anh_comments_v1';
 const STORAGE_THEME_KEY = 'tien_anh_theme_v1';
 const STORAGE_CUSTOM_MOVIES_KEY = 'tien_anh_custom_movies_v1';
 const STORAGE_CUSTOM_EPISODES_KEY = 'tien_anh_custom_episodes_v1';
+const STORAGE_MANAGED_ACCOUNTS_KEY = 'tien_anh_managed_accounts_v1';
+
+const MAX_REALM_INDEX = REALMS.length - 1;
+const ROOT_ADMIN_EMAIL = 'ndtwws99@gmail.com';
+
+function loadManagedAccounts(): LeaderboardEntry[] {
+  try {
+    const raw = localStorage.getItem(STORAGE_MANAGED_ACCOUNTS_KEY);
+    if (!raw) return COMMUNITY_RANKINGS;
+    const parsed = JSON.parse(raw) as LeaderboardEntry[];
+    return Array.isArray(parsed) && parsed.length > 0 ? parsed : COMMUNITY_RANKINGS;
+  } catch {
+    return COMMUNITY_RANKINGS;
+  }
+}
 
 function loadCustomMovies(): Movie[] {
   try {
@@ -103,6 +119,7 @@ export default function App() {
   const [comments, setComments] = useState<CommentItem[]>(loadComments);
   const [customMovies, setCustomMovies] = useState<Movie[]>(loadCustomMovies);
   const [customEpisodes, setCustomEpisodes] = useState<Record<string, EpisodeItem[]>>(loadCustomEpisodes);
+  const [managedAccounts, setManagedAccounts] = useState<LeaderboardEntry[]>(loadManagedAccounts);
   const [toasts, setToasts] = useState<ToastNotice[]>([]);
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
@@ -113,7 +130,14 @@ export default function App() {
     }
   });
 
-  const isAdmin = isAdminEmail(account?.email);
+  const matchedManagedAccount = useMemo(() => {
+    const email = account?.email?.trim().toLowerCase();
+    if (!email) return null;
+    return managedAccounts.find((a) => a.email?.toLowerCase() === email) ?? null;
+  }, [account?.email, managedAccounts]);
+
+  const isRootAdmin = isAdminEmail(account?.email);
+  const isAdmin = isRootAdmin || Boolean(matchedManagedAccount?.isAdmin);
 
   // Merge base catalog with admin-published movies and YouTube episodes
   const allMovies: Movie[] = useMemo(() => {
@@ -141,7 +165,7 @@ export default function App() {
     return [...customMovies.map(mergeEpisodes), ...MOVIES.map(mergeEpisodes)];
   }, [customMovies, customEpisodes]);
 
-  // Persist custom movies & YouTube episodes
+  // Persist custom movies, YouTube episodes, and managed accounts
   useEffect(() => {
     try {
       localStorage.setItem(STORAGE_CUSTOM_MOVIES_KEY, JSON.stringify(customMovies));
@@ -158,7 +182,15 @@ export default function App() {
     }
   }, [customEpisodes]);
 
-  // Listen to Firebase Auth state and load the corresponding account's progress
+  useEffect(() => {
+    try {
+      localStorage.setItem(STORAGE_MANAGED_ACCOUNTS_KEY, JSON.stringify(managedAccounts));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [managedAccounts]);
+
+  // Listen to Firebase Auth state, auto-elevate root admin to max level, and apply admin overrides
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (fbUser) {
@@ -171,7 +203,34 @@ export default function App() {
         setAccount(nextAccount);
         const fallbackName =
           fbUser.displayName || (fbUser.email ? fbUser.email.split('@')[0] : null);
-        setUser(loadUserState(fbUser.uid, fallbackName));
+        let loaded = loadUserState(fbUser.uid, fallbackName);
+
+        const emailLower = fbUser.email?.trim().toLowerCase();
+        if (isAdminEmail(emailLower)) {
+          loaded = {
+            ...loaded,
+            name: loaded.name === INITIAL_USER_STATE.name ? 'Thiên Đạo Chí Tôn' : loaded.name,
+            realmIndex: MAX_REALM_INDEX,
+            xp: Math.max(loaded.xp, 99999),
+            spiritStones: Math.max(loaded.spiritStones, 99999),
+            donatedStones: Math.max(loaded.donatedStones, 9999),
+            streakDays: Math.max(loaded.streakDays, 99),
+          };
+        } else if (emailLower) {
+          const override = loadManagedAccounts().find(
+            (a) => a.email?.toLowerCase() === emailLower
+          );
+          if (override) {
+            const targetRealm = getRealmByIndex(override.realmIndex);
+            loaded = {
+              ...loaded,
+              realmIndex: override.realmIndex,
+              xp: Math.max(loaded.xp, targetRealm.minXp),
+            };
+          }
+        }
+
+        setUser(loaded);
       } else {
         setAccount(null);
         setUser(loadUserState(null));
@@ -472,6 +531,96 @@ export default function App() {
     pushToast(`Đã gỡ tập ${episodeNumber}`);
   };
 
+  const handleChangeAccountRealm = (accountId: string, nextRealmIndex: number) => {
+    if (!isAdmin) return;
+    const clamped = Math.max(0, Math.min(MAX_REALM_INDEX, nextRealmIndex));
+    const targetRealm = getRealmByIndex(clamped);
+
+    if (accountId === 'current-user') {
+      if (isRootAdmin) return;
+      setUser((prev) => ({
+        ...prev,
+        realmIndex: clamped,
+        xp: targetRealm.minXp,
+      }));
+      pushToast(`Đã điều chỉnh cấp bậc`, `Cảnh giới mới: ${targetRealm.name}`);
+      return;
+    }
+
+    const found = managedAccounts.find((a) => a.id === accountId);
+    if (!found || found.email?.toLowerCase() === ROOT_ADMIN_EMAIL) return;
+
+    const direction = clamped > found.realmIndex ? 'Nâng cấp' : 'Hạ cấp';
+    setManagedAccounts((prev) =>
+      prev.map((acc) =>
+        acc.id === accountId
+          ? {
+              ...acc,
+              realmIndex: clamped,
+              xp: targetRealm.minXp + (clamped === MAX_REALM_INDEX ? 5000 : 120),
+            }
+          : acc
+      )
+    );
+
+    pushToast(`${direction} thành công`, `${found.name} → ${targetRealm.name}`);
+  };
+
+  const handleToggleAccountAdmin = (accountId: string) => {
+    if (!isAdmin) return;
+    const found = managedAccounts.find((a) => a.id === accountId);
+    if (!found || found.email?.toLowerCase() === ROOT_ADMIN_EMAIL) return;
+
+    const nextIsAdmin = !found.isAdmin;
+    setManagedAccounts((prev) =>
+      prev.map((acc) =>
+        acc.id === accountId ? { ...acc, isAdmin: nextIsAdmin } : acc
+      )
+    );
+    pushToast(
+      nextIsAdmin ? 'Đã cấp quyền Quản trị' : 'Đã gỡ quyền Quản trị',
+      found.name
+    );
+  };
+
+  const handleAddManagedAccount = (name: string, email: string, realmIndex: number) => {
+    if (!isAdmin) return;
+    const clamped = Math.max(0, Math.min(MAX_REALM_INDEX, realmIndex));
+    const targetRealm = getRealmByIndex(clamped);
+    const cleanEmail = email.trim().toLowerCase();
+
+    setManagedAccounts((prev) => {
+      const existing = prev.find((a) => a.email?.toLowerCase() === cleanEmail);
+      if (existing) {
+        return prev.map((a) =>
+          a.id === existing.id
+            ? {
+                ...a,
+                name: name || a.name,
+                realmIndex: clamped,
+                xp: targetRealm.minXp + 100,
+              }
+            : a
+        );
+      }
+      const created: LeaderboardEntry = {
+        id: `acc-${Date.now().toString(36)}`,
+        name,
+        email: cleanEmail,
+        realmIndex: clamped,
+        xp: targetRealm.minXp + 100,
+        spiritStones: 500,
+        donatedStones: 0,
+        spiritRoot: 'kim',
+        streakDays: 1,
+        isAdmin: cleanEmail === ROOT_ADMIN_EMAIL,
+      };
+      return [created, ...prev];
+    });
+
+    pushToast('Đã lưu cấp bậc đạo hữu', `${name} (${cleanEmail}) · ${targetRealm.name}`);
+  };
+
   const handleAddComment = (movieId: string, content: string) => {
     const root = getSpiritRoot(user.spiritRoot);
     const newComment: CommentItem = {
@@ -479,6 +628,8 @@ export default function App() {
       movieId,
       author: user.name,
       realmName: currentRealm.name,
+      realmIndex: user.realmIndex,
+      isAdmin,
       spiritRoot: root.name,
       content,
       createdAt: 'Vừa xong',
@@ -515,6 +666,7 @@ export default function App() {
     const me: LeaderboardEntry = {
       id: 'current-user',
       name: user.name,
+      email: account?.email ?? undefined,
       realmIndex: user.realmIndex,
       xp: user.xp,
       spiritStones: user.spiritStones,
@@ -522,25 +674,31 @@ export default function App() {
       spiritRoot: user.spiritRoot,
       streakDays: user.streakDays,
       isCurrentUser: true,
+      isAdmin,
     };
 
-    return [...COMMUNITY_RANKINGS, me].sort((a, b) => {
+    const others = managedAccounts.filter(
+      (a) => !account?.email || a.email?.toLowerCase() !== account.email.toLowerCase()
+    );
+
+    return [...others, me].sort((a, b) => {
       if (b.realmIndex !== a.realmIndex) return b.realmIndex - a.realmIndex;
       return b.xp - a.xp;
     });
-  }, [user]);
+  }, [user, account?.email, isAdmin, managedAccounts]);
 
   const activeMovie = allMovies.find((m) => m.id === selectedMovieId) ?? allMovies[0];
   const movieComments = comments.filter((c) => c.movieId === activeMovie.id);
 
   return (
-    <div className="min-h-screen flex flex-col bg-stone-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100">
+    <div className="min-h-screen w-full overflow-x-clip flex flex-col bg-stone-50 dark:bg-[#09090B] text-zinc-900 dark:text-zinc-100">
       <TopBar
         activeRoute={route}
         onNavigate={handleNavigate}
         checkedInToday={checkedInToday}
         onQuickCheckIn={handleCheckIn}
         realmName={currentRealm.name}
+        realmIndex={user.realmIndex}
         spiritStones={user.spiritStones}
         cultivatorName={user.name}
         account={account}
@@ -551,11 +709,12 @@ export default function App() {
         onSignOut={handleSignOut}
       />
 
-      <main className="flex-1 w-full max-w-[1280px] mx-auto px-4 sm:px-6 pt-6 sm:pt-8 pb-24 md:pb-14">
+      <main className="flex-1 w-full max-w-[1280px] mx-auto px-3.5 sm:px-5 lg:px-6 pt-5 sm:pt-6 lg:pt-8 pb-20 lg:pb-14">
         {route === 'phim' && (
           <HomeView
             movies={allMovies}
             user={user}
+            isAdmin={isAdmin}
             leaderboardTop={leaderboardEntries}
             checkedInToday={checkedInToday}
             onSelectMovie={handleSelectMovie}
@@ -589,6 +748,7 @@ export default function App() {
           <CultivationView
             user={user}
             account={account}
+            isAdmin={isAdmin}
             checkedInToday={checkedInToday}
             onCheckIn={handleCheckIn}
             onBreakthrough={handleBreakthrough}
@@ -611,12 +771,16 @@ export default function App() {
             account={account}
             isAdmin={isAdmin}
             movies={allMovies}
+            managedAccounts={leaderboardEntries}
             onOpenAuth={() => setAuthModalOpen(true)}
             onPublishEpisode={handlePublishEpisode}
             onPublishNewMovie={handlePublishNewMovie}
             onDeleteMovie={handleDeleteMovie}
             onDeleteEpisode={handleDeleteEpisode}
             onWatchMovie={handleSelectMovie}
+            onChangeAccountRealm={handleChangeAccountRealm}
+            onToggleAccountAdmin={handleToggleAccountAdmin}
+            onAddManagedAccount={handleAddManagedAccount}
           />
         )}
       </main>
@@ -628,17 +792,17 @@ export default function App() {
       />
 
       {/* Quiet Editorial Footer with Theme Switch */}
-      <footer className="border-t border-zinc-200/80 dark:border-zinc-800/80 py-6 mb-14 md:mb-0">
-        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-zinc-500 dark:text-zinc-400">
-          <div className="flex items-center gap-3 flex-wrap justify-center">
-            <span className="font-semibold text-zinc-800 dark:text-zinc-200">Tiên Ảnh</span>
+      <footer className="border-t border-zinc-200/80 dark:border-zinc-800/80 py-5 mb-14 lg:mb-0">
+        <div className="max-w-[1280px] mx-auto px-3.5 sm:px-5 lg:px-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-zinc-500 dark:text-zinc-400">
+          <div className="flex items-center gap-2.5 flex-wrap justify-center">
+            <span className="font-semibold text-zinc-800 dark:text-zinc-200 whitespace-nowrap">Tiên Ảnh</span>
             <span aria-hidden="true">·</span>
-            <span>Kho hoạt hình 3D tu tiên</span>
+            <span className="whitespace-nowrap">Kho hoạt hình 3D tu tiên</span>
             <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => handleNavigate('ung-ho')}
-              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+              className="hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors whitespace-nowrap cursor-pointer"
             >
               Hướng dẫn
             </button>
@@ -647,7 +811,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => setTheme((t) => (t === 'dark' ? 'light' : 'dark'))}
-            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-900 text-zinc-700 dark:text-zinc-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {theme === 'dark' ? (
               <>
@@ -668,7 +832,7 @@ export default function App() {
       {toasts.length > 0 && (
         <div
           aria-live="polite"
-          className="fixed bottom-16 md:bottom-6 right-4 sm:right-6 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"
+          className="fixed bottom-16 lg:bottom-6 right-3.5 sm:right-6 z-50 flex flex-col gap-2 max-w-[calc(100vw-28px)] sm:max-w-xs w-full pointer-events-none"
         >
           {toasts.map((toast) => (
             <div

@@ -16,9 +16,10 @@ import {
   Youtube,
 } from 'lucide-react';
 import { CommentItem, Movie, UserCultivationState } from '../types';
-import { formatNumber, getRealmByIndex, getSpiritRoot } from '../data/cultivation';
+import { REALMS, formatNumber, getRealmByIndex, getSpiritRoot } from '../data/cultivation';
 import { getYouTubeEmbedUrl } from '../lib/youtube';
 import { PosterArtwork } from './PosterArtwork';
+import { CultivatorName } from './CultivatorName';
 
 interface WatchViewProps {
   movie: Movie;
@@ -195,28 +196,33 @@ export const WatchView: React.FC<WatchViewProps> = ({
       )}
 
       {/* Top breadcrumb bar */}
-      <div className="flex items-center justify-between gap-4">
+      <div className="flex items-center justify-between gap-2 min-w-0">
         <button
           type="button"
           onClick={onBack}
-          className="inline-flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1.5 text-sm text-zinc-600 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
         >
-          <ArrowLeft className="w-4 h-4" />
-          Quay lại kho phim
+          <ArrowLeft className="w-4 h-4 shrink-0" />
+          <span className="sm:hidden">Kho phim</span>
+          <span className="hidden sm:inline">Quay lại kho phim</span>
         </button>
 
-        <div className="flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-          <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-          <span className="tabular-nums">
-            {isPlaying ? 'Đang hấp thu linh khí' : 'Tạm dừng tu luyện'} · +{sessionXpGained} tu vi phiên này
+        <div className="flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400 min-w-0">
+          <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+          <span className="tabular-nums truncate whitespace-nowrap">
+            <span className="hidden lg:inline">
+              {isPlaying ? 'Đang hấp thu linh khí' : 'Tạm dừng tu luyện'} ·{' '}
+            </span>
+            +{sessionXpGained} tu vi
+            <span className="hidden sm:inline"> phiên này</span>
           </span>
         </div>
       </div>
 
-      {/* Main Theater Grid */}
+      {/* Main Theater Grid: Mobile/Tablet stacks Player+Info -> Danh sách tập -> Bình luận; Desktop puts Danh sách tập sticky on the right */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-        {/* Left: Cinema Player + Details + Comments */}
-        <div className="min-w-0 space-y-6">
+        {/* 1. Cinema Player + Movie Info */}
+        <div className="min-w-0 space-y-6 lg:col-start-1 lg:row-start-1">
           {/* Player Container */}
           {episode?.youtubeId ? (
             <div className={`space-y-2.5 ${lightsOff ? 'relative z-40' : ''}`}>
@@ -237,25 +243,25 @@ export const WatchView: React.FC<WatchViewProps> = ({
                 />
               </div>
 
-              <div className="flex items-center justify-between gap-3 px-1 text-xs text-zinc-500 dark:text-zinc-400">
-                <span className="inline-flex items-center gap-1.5">
-                  <Youtube className="w-4 h-4 text-rose-500" />
-                  Nguồn phát YouTube · {episode.title}
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5 px-0.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <span className="inline-flex items-center gap-1.5 min-w-0">
+                  <Youtube className="w-4 h-4 text-rose-500 shrink-0" />
+                  <span className="truncate">Nguồn phát YouTube · {episode.title}</span>
                 </span>
-                <div className="flex items-center gap-2">
+                <div className="flex items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setIsPlaying((p) => !p)}
-                    className="px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                    className="px-2.5 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    {isPlaying ? 'Tạm dừng tính tu vi' : 'Tiếp tục tính tu vi'}
+                    {isPlaying ? 'Tạm dừng tu vi' : 'Tiếp tục tu vi'}
                   </button>
                   <button
                     type="button"
                     onClick={() => setLightsOff((v) => !v)}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors cursor-pointer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-md border border-zinc-200 dark:border-zinc-800 hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-700 dark:text-zinc-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                   >
-                    <Lightbulb className="w-3.5 h-3.5" />
+                    <Lightbulb className="w-3.5 h-3.5 shrink-0" />
                     {lightsOff ? 'Bật đèn' : 'Tắt đèn'}
                   </button>
                 </div>
@@ -328,10 +334,10 @@ export const WatchView: React.FC<WatchViewProps> = ({
               </button>
 
               {/* Bottom Controls Bar */}
-              <div className="absolute inset-x-0 bottom-0 p-4 sm:p-5 space-y-3">
+              <div className="absolute inset-x-0 bottom-0 p-3 sm:p-4 lg:p-5 space-y-2 sm:space-y-3">
                 {/* Scrubbing Timeline */}
-                <div className="flex items-center gap-3">
-                  <span className="text-xs font-mono tabular-nums text-zinc-200 w-11">
+                <div className="flex items-center gap-2.5 sm:gap-3">
+                  <span className="text-[11px] sm:text-xs font-mono tabular-nums text-zinc-200 w-10 sm:w-11 shrink-0">
                     {formatTime(currentSeconds)}
                   </span>
                   <input
@@ -341,20 +347,20 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     value={Math.floor(currentSeconds)}
                     onChange={(e) => setCurrentSeconds(Number(e.target.value))}
                     aria-label="Thanh tiến độ video"
-                    className="flex-1 h-1.5 accent-amber-500 cursor-pointer"
+                    className="flex-1 min-w-0 h-1.5 accent-amber-500 cursor-pointer"
                   />
-                  <span className="text-xs font-mono tabular-nums text-zinc-400 w-11 text-right">
+                  <span className="text-[11px] sm:text-xs font-mono tabular-nums text-zinc-400 w-10 sm:w-11 text-right shrink-0">
                     {formatTime(totalSeconds)}
                   </span>
                 </div>
 
                 {/* Action Row */}
-                <div className="flex items-center justify-between gap-3 flex-wrap">
-                  <div className="flex items-center gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-0.5 sm:gap-2 min-w-0">
                     <button
                       type="button"
                       onClick={() => setIsPlaying((p) => !p)}
-                      className="p-2 rounded-lg text-white hover:bg-white/15 transition-colors cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-white hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                       aria-label={isPlaying ? 'Tạm dừng' : 'Phát'}
                     >
                       {isPlaying ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4 fill-current" />}
@@ -362,7 +368,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setCurrentSeconds((s) => Math.max(0, s - 15))}
-                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                       aria-label="Tua lùi 15 giây"
                     >
                       <RotateCcw className="w-4 h-4" />
@@ -370,7 +376,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setCurrentSeconds((s) => Math.min(totalSeconds, s + 15))}
-                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                       aria-label="Tua tới 15 giây"
                     >
                       <RotateCw className="w-4 h-4" />
@@ -378,17 +384,17 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     <button
                       type="button"
                       onClick={() => setIsMuted((m) => !m)}
-                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                       aria-label={isMuted ? 'Bật âm thanh' : 'Tắt âm thanh'}
                     >
                       {isMuted ? <VolumeX className="w-4 h-4" /> : <Volume2 className="w-4 h-4" />}
                     </button>
-                    <span className="hidden sm:inline text-xs text-zinc-400 tabular-nums ml-1">
+                    <span className="hidden lg:inline text-xs text-zinc-400 tabular-nums ml-1 whitespace-nowrap">
                       {Math.round(progressPct)}% đã xem
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     {/* Speed selector */}
                     <button
                       type="button"
@@ -396,7 +402,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                         const nextIdx = (SPEED_OPTIONS.indexOf(playbackSpeed) + 1) % SPEED_OPTIONS.length;
                         setPlaybackSpeed(SPEED_OPTIONS[nextIdx]);
                       }}
-                      className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono tabular-nums text-zinc-100 transition-colors cursor-pointer"
+                      className="px-2 sm:px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono tabular-nums text-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {playbackSpeed}x
                     </button>
@@ -408,7 +414,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                         const nextIdx = (QUALITY_OPTIONS.indexOf(quality) + 1) % QUALITY_OPTIONS.length;
                         setQuality(QUALITY_OPTIONS[nextIdx]);
                       }}
-                      className="px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono text-zinc-100 transition-colors cursor-pointer"
+                      className="px-2 sm:px-2.5 py-1 rounded-md bg-white/10 hover:bg-white/20 text-xs font-mono text-zinc-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       {quality}
                     </button>
@@ -416,7 +422,7 @@ export const WatchView: React.FC<WatchViewProps> = ({
                     <button
                       type="button"
                       onClick={handleFullscreen}
-                      className="p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors cursor-pointer"
+                      className="p-1.5 sm:p-2 rounded-lg text-zinc-200 hover:bg-white/15 transition-colors shrink-0 cursor-pointer"
                       aria-label="Toàn màn hình"
                     >
                       <Maximize2 className="w-4 h-4" />
@@ -429,49 +435,49 @@ export const WatchView: React.FC<WatchViewProps> = ({
 
           {/* Movie Info + Actions */}
           <div className="pb-6 border-b border-zinc-200/80 dark:border-zinc-800/80 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
-              <div>
+            <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
+              <div className="min-w-0">
                 <h1
-                  className="text-2xl sm:text-3xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight"
+                  className="text-xl sm:text-2xl lg:text-3xl font-bold text-zinc-900 dark:text-zinc-100 tracking-tight"
                   style={{ fontFamily: 'var(--font-display)' }}
                 >
                   {movie.title}
                 </h1>
-                <div className="mt-1.5 flex items-center flex-wrap gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-                  <span>{movie.originalTitle}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{movie.genres.join(' / ')}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>{movie.studio}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{formatNumber(movie.views)} lượt xem</span>
+                <div className="mt-1.5 flex items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400 overflow-x-auto no-scrollbar whitespace-nowrap">
+                  <span className="shrink-0">{movie.originalTitle}</span>
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  <span className="shrink-0">{movie.genres.join(' / ')}</span>
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  <span className="shrink-0">{movie.studio}</span>
+                  <span aria-hidden="true" className="shrink-0">·</span>
+                  <span className="tabular-nums shrink-0">{formatNumber(movie.views)} lượt xem</span>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2 shrink-0 flex-wrap">
+              <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0 lg:overflow-visible lg:shrink-0">
                 <button
                   type="button"
                   onClick={() => onToggleLike(movie.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isLiked
                       ? 'border-rose-500/40 bg-rose-500/10 text-rose-600 dark:text-rose-400'
                       : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
                   }`}
                 >
-                  <Heart className={`w-3.5 h-3.5 ${isLiked ? 'fill-current' : ''}`} />
+                  <Heart className={`w-3.5 h-3.5 shrink-0 ${isLiked ? 'fill-current' : ''}`} />
                   <span className="tabular-nums">{formatNumber(movie.likes + (isLiked ? 1 : 0))}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => onToggleFavorite(movie.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-medium border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                     isFav
                       ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400'
                       : 'border-zinc-200 dark:border-zinc-800 text-zinc-700 dark:text-zinc-300 hover:bg-zinc-100 dark:hover:bg-zinc-800/70'
                   }`}
                 >
-                  <Bookmark className={`w-3.5 h-3.5 ${isFav ? 'fill-current' : ''}`} />
+                  <Bookmark className={`w-3.5 h-3.5 shrink-0 ${isFav ? 'fill-current' : ''}`} />
                   {isFav ? 'Đã lưu' : 'Lưu phim'}
                 </button>
 
@@ -501,88 +507,23 @@ export const WatchView: React.FC<WatchViewProps> = ({
               {movie.synopsis}
             </p>
           </div>
-
-          {/* Community Comments */}
-          <section aria-label="Bình luận đạo hữu" className="space-y-4">
-            <div className="flex items-center justify-between">
-              <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
-                Bình luận đạo hữu
-              </h2>
-              <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums">
-                {comments.length} bình luận
-              </span>
-            </div>
-
-            <form onSubmit={handleCommentSubmit} className="space-y-2.5">
-              <textarea
-                rows={2}
-                value={commentText}
-                onChange={(e) => setCommentText(e.target.value)}
-                placeholder={`Chia sẻ cảm nhận với danh nghĩa ${user.name} (${currentRealm.name})...`}
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-amber-500 resize-none"
-              />
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                  {user.name} · {currentRealm.name} · {rootInfo.name}
-                </p>
-                <button
-                  type="submit"
-                  disabled={!commentText.trim()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold disabled:opacity-40 transition-opacity cursor-pointer disabled:cursor-not-allowed"
-                >
-                  <Send className="w-3.5 h-3.5" />
-                  Gửi bình luận
-                </button>
-              </div>
-            </form>
-
-            <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
-              {comments.length === 0 ? (
-                <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
-                  Chưa có bình luận nào cho bộ phim này. Hãy mở lời đầu tiên!
-                </p>
-              ) : (
-                comments.map((comment) => (
-                  <div key={comment.id} className="py-4 space-y-1.5">
-                    <div className="flex items-center justify-between gap-2 text-xs">
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="font-semibold text-zinc-900 dark:text-zinc-100">
-                          {comment.author}
-                        </span>
-                        <span aria-hidden="true" className="text-zinc-400">·</span>
-                        <span className="text-amber-600 dark:text-amber-400 font-medium">
-                          {comment.realmName}
-                        </span>
-                        <span aria-hidden="true" className="text-zinc-400">·</span>
-                        <span className="text-zinc-500 dark:text-zinc-400">{comment.spiritRoot}</span>
-                      </div>
-                      <span className="text-zinc-400 shrink-0">{comment.createdAt}</span>
-                    </div>
-                    <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
-                      {comment.content}
-                    </p>
-                  </div>
-                ))
-              )}
-            </div>
-          </section>
         </div>
 
-        {/* Right: Episode Selector Panel */}
+        {/* 2. Episode Selector Panel (above Comments on Mobile/Tablet, sticky right column on Desktop) */}
         <aside
           aria-label="Danh sách tập phim"
-          className="p-5 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 lg:sticky lg:top-24 space-y-4"
+          className="p-4 lg:p-5 rounded-xl bg-white dark:bg-[#121216] border border-zinc-200/80 dark:border-zinc-800/80 lg:col-start-2 lg:row-start-1 lg:row-span-2 lg:sticky lg:top-24 space-y-4 min-w-0"
         >
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100 whitespace-nowrap">
               Danh sách tập
             </h2>
-            <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400">
+            <span className="text-xs font-mono tabular-nums text-zinc-500 dark:text-zinc-400 whitespace-nowrap shrink-0">
               {movie.currentEpisode}/{movie.totalEpisodes}
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-2 max-h-[380px] overflow-y-auto pr-1">
+          <div className="grid grid-cols-5 sm:grid-cols-7 lg:grid-cols-4 gap-2 max-h-[300px] lg:max-h-[380px] overflow-y-auto pr-1">
             {movie.episodes.map((ep) => {
               const active = ep.number === episodeNumber;
               return (
@@ -605,15 +546,92 @@ export const WatchView: React.FC<WatchViewProps> = ({
             })}
           </div>
 
-          <div className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs text-zinc-500 dark:text-zinc-400 space-y-1">
-            <p className="font-medium text-zinc-700 dark:text-zinc-300">
-              Cơ chế tu luyện khi xem
-            </p>
-            <p className="leading-relaxed">
-              Mỗi 5 giây phát phim tích lũy +{user.spiritRoot === 'kim' ? 14 : 12} tu vi và có tỷ lệ nhặt linh thạch rơi ngẫu nhiên.
-            </p>
-          </div>
+          <p className="pt-3 border-t border-zinc-200/80 dark:border-zinc-800/80 text-xs text-zinc-500 dark:text-zinc-400 leading-relaxed">
+            Xem phim tự động cộng <span className="font-mono font-medium text-amber-600 dark:text-amber-400">+{user.spiritRoot === 'kim' ? 14 : 12} Tu vi</span> mỗi 5 giây và có cơ hội nhận thêm Linh thạch.
+          </p>
         </aside>
+
+        {/* 3. Community Comments (below Episode Selector on Mobile/Tablet, below Movie Info on Desktop) */}
+        <section
+          aria-label="Bình luận đạo hữu"
+          className="space-y-4 min-w-0 lg:col-start-1 lg:row-start-2"
+        >
+          <div className="flex items-center justify-between">
+            <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">
+              Bình luận đạo hữu
+            </h2>
+            <span className="text-xs text-zinc-500 dark:text-zinc-400 tabular-nums whitespace-nowrap shrink-0">
+              {comments.length} bình luận
+            </span>
+          </div>
+
+          <form onSubmit={handleCommentSubmit} className="space-y-2.5">
+            <textarea
+              rows={2}
+              value={commentText}
+              onChange={(e) => setCommentText(e.target.value)}
+              placeholder={`Chia sẻ cảm nhận với danh nghĩa ${user.name} (${currentRealm.name})...`}
+              className="w-full px-3.5 py-2.5 rounded-xl text-sm bg-white dark:bg-[#121216] border border-zinc-200 dark:border-zinc-800 text-zinc-900 dark:text-zinc-100 placeholder:text-zinc-400 focus:outline-none focus:border-amber-500 resize-none"
+            />
+            <div className="flex items-center justify-between gap-3 min-w-0">
+              <p className="text-xs text-zinc-500 dark:text-zinc-400 truncate min-w-0">
+                {user.name} · {currentRealm.name} · {rootInfo.name}
+              </p>
+              <button
+                type="submit"
+                disabled={!commentText.trim()}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-950 text-xs font-semibold disabled:opacity-40 transition-opacity whitespace-nowrap shrink-0 cursor-pointer disabled:cursor-not-allowed"
+              >
+                <Send className="w-3.5 h-3.5 shrink-0" />
+                Gửi bình luận
+              </button>
+            </div>
+          </form>
+
+          <div className="divide-y divide-zinc-200/80 dark:divide-zinc-800/80">
+            {comments.length === 0 ? (
+              <p className="py-8 text-center text-sm text-zinc-500 dark:text-zinc-400">
+                Chưa có bình luận nào cho bộ phim này. Hãy mở lời đầu tiên!
+              </p>
+            ) : (
+              comments.map((comment) => {
+                const inferredRealmIdx =
+                  typeof comment.realmIndex === 'number'
+                    ? comment.realmIndex
+                    : Math.max(
+                        0,
+                        REALMS.findIndex((r) => r.name === comment.realmName)
+                      );
+                return (
+                  <div key={comment.id} className="py-4 space-y-1.5">
+                    <div className="flex items-center justify-between gap-2 text-xs min-w-0">
+                      <div className="flex items-center gap-1.5 min-w-0 overflow-hidden">
+                        <CultivatorName
+                          name={comment.author}
+                          realmIndex={inferredRealmIdx}
+                          isAdmin={comment.isAdmin}
+                          className="text-xs truncate"
+                        />
+                        <span aria-hidden="true" className="text-zinc-400 shrink-0">·</span>
+                        <span className="text-zinc-700 dark:text-zinc-300 font-medium whitespace-nowrap shrink-0">
+                          {comment.realmName}
+                        </span>
+                        <span aria-hidden="true" className="hidden sm:inline text-zinc-400 shrink-0">·</span>
+                        <span className="hidden sm:inline text-zinc-500 dark:text-zinc-400 truncate">
+                          {comment.spiritRoot}
+                        </span>
+                      </div>
+                      <span className="text-zinc-400 whitespace-nowrap shrink-0">{comment.createdAt}</span>
+                    </div>
+                    <p className="text-sm text-zinc-700 dark:text-zinc-300 leading-relaxed">
+                      {comment.content}
+                    </p>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </section>
       </div>
     </div>
   );
